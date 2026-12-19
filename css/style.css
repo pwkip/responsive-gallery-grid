@@ -6,6 +6,10 @@
 
 .rgg-imagegrid { position: relative; clear:both; }
 
+/* Galleries still saved in the old block format (ids on the gallery, no image blocks inside) get
+   core's flex layout class, also on current WP versions. It would collapse the grid. */
+.rgg-container.is-layout-flex { display: block; }
+
 .rgg-imagegrid > .rgg-img {
     display:block;
     position: absolute;

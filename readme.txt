@@ -4,8 +4,8 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_donations&business=j_col
 Tags: gallery, justified gallery, block
 Requires at least: 3.0
 Requires PHP: 7.4
-Tested up to: 7.0
-Stable tag: 2.4.2
+Tested up to: 7.2
+Stable tag: 2.4.3
 License: GPLv2 or later
 
 
@@ -39,8 +39,13 @@ You Can also change the default options for all galleries under Settings > RGG G
 
 = How do I add a lightbox to the gallery? =
 
-Since version 2.2.1 the plugin includes a copy of SimpleLightbox. A lightweight responsive lightbox, which you can activate from the RGG Gallery page in your wordpress dashboard.
-If you don't like the lightbox, or you think it's too lightweight, you can keep it disabled and install a third party lightbox plugin. Most lightboxes that work with the native WP gallery will work.
+You don't have to do anything: by default, images open in the lightbox that comes with WordPress. If you prefer SimpleLightbox, which is included in the plugin, you can select it on the RGG Gallery page in your WordPress dashboard.
+
+= How do I use another lightbox plugin? =
+
+Set Lightbox to "None" on the RGG Gallery page. The images will then link to the media file, and the other plugin can open them. This works with Lightbox with PhotoSwipe, Responsive Lightbox & Gallery, Firelight Lightbox (formerly Easy FancyBox) and most other lightboxes that work with the native WP gallery.
+
+FooBox only opens galleries it recognizes. Add the CSS class <code>foobox</code> to your gallery: <code>class="foobox"</code> in the shortcode, or "Additional CSS class(es)" in the block editor.
 
 = The images to the left and right of the grid are cut of when I mouse over them. How do I solve this? =
 
@@ -67,6 +72,13 @@ Sure. Please start a support thread for any of your requests.
 4. You can pimp each individual gallery to your needs by updating the gallery shortcode parameters. (Check out the documentation)
 
 == Changelog ==
+
+= 2.4.3 (2026-12-19) =
+* Add "None" to the Lightbox setting, so you can use another lightbox plugin.
+* Fix Responsive Lightbox & Gallery opening on top of the WP default lightbox.
+* Fix next/previous not working in Firelight Lightbox (formerly Easy FancyBox) since version 2.4.
+* Fix galleries still showing when they are set to "Hide" in the block editor.
+* Fix block galleries ignoring a background image, and the Lightbox with PhotoSwipe option to show galleries in separate lightboxes.
 
 = 2.4.2 (2026-10-19) =
 * PRO: New "Below the image" captions option, also shown below the image in SimpleLightbox. Set the number of caption lines with the --rgg-caption-lines CSS variable.

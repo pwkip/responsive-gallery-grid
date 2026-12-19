@@ -6,11 +6,17 @@
  * same renderer the shortcode uses (rgg_render_gallery() in gallery-shortcode.php).
  */
 
-add_filter('render_block_core/gallery', 'rgg_render_gallery_block', 10, 2);
+// Priority 9: the grid has to be in place before the filters at 10 run, so that whatever core and
+// other plugins do to a gallery (hide it, mark its links as one lightbox group) applies to the grid.
+add_filter('render_block', 'rgg_render_gallery_block', 9, 2);
 
 function rgg_render_gallery_block($block_content, $block) {
 
     global $rgg_instance_fallback, $rgg_options;
+
+    if (!isset($block['blockName']) || $block['blockName'] !== 'core/gallery') {
+        return $block_content;
+    }
 
     // No ids => nothing to turn into a grid, so leave the native markup untouched.
     $ids = rgg_get_gallery_block_ids($block);

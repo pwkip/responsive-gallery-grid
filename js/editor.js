@@ -161,7 +161,8 @@
 					'span',
 					{},
 					'Only takes effect for images that are set to ',
-					el( 'em', {}, 'Enlarge on click' )
+					el( 'em', {}, 'Enlarge on click' ),
+					'. Choose "None" to use another lightbox plugin.'
 				);
 			}
 			return el( SelectControl, selectControl );

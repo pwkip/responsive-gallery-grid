@@ -357,6 +357,10 @@ function rgg_render_gallery($attr, $instance, $caption_overrides = array(), $con
 
             $href_attr = $href ? 'href="' . esc_url($href) . '"' : '';
 
+            // Lightbox plugins that group images by rel use it for next/previous, so every file
+            // link in a gallery shares one value, unique to that gallery.
+            $rel_attr = $is_file_link ? 'rel="rgg-' . esc_attr($instance) . '"' : '';
+
             // Native lightbox: register this tile in core's image store (the overlay reads the
             // enlarged image from here, not from the tile) and add the directives core's view
             // module listens for. Only tiles that don't navigate elsewhere take part.
@@ -442,7 +446,7 @@ function rgg_render_gallery($attr, $instance, $caption_overrides = array(), $con
 
             ob_start();
         ?>
-            <a <?php echo $href_attr ?> <?php echo $a_title ?><?php echo $lb_attr ?> class="<?php echo $rgg_lightbox ?> size-<?php echo $size ?> rgg-img<?php echo $duotone_class ?><?php echo $lb_class ?>" data-ratio="<?php echo $tile_ratio ?>"<?php echo $duotone_style ?>>
+            <a <?php echo $href_attr ?> <?php echo $rel_attr ?> <?php echo $a_title ?><?php echo $lb_attr ?> class="<?php echo $rgg_lightbox ?> size-<?php echo $size ?> rgg-img<?php echo $duotone_class ?><?php echo $lb_class ?>" data-ratio="<?php echo $tile_ratio ?>"<?php echo $duotone_style ?>>
                 <?php
                 echo $tile_img;
                 // Below captions always get their (possibly empty) bar, so every tile's strip looks the same.
@@ -455,7 +459,13 @@ function rgg_render_gallery($attr, $instance, $caption_overrides = array(), $con
 
             $gallery_attachment_link_html = ob_get_clean();
 
-            echo apply_filters('wp_get_attachment_link', $gallery_attachment_link_html, $mid, $size, $href, false, false); // allow other plugins to add additional attributes
+            // Allow other plugins to add attributes to the link. Tiles without a link are left out, as
+            // in core: lightbox plugins would give them an href and open on top of the WP lightbox.
+            if ($href) {
+                $gallery_attachment_link_html = apply_filters('wp_get_attachment_link', $gallery_attachment_link_html, $mid, $size, $href, false, false);
+            }
+
+            echo $gallery_attachment_link_html;
 
         }
         ?>
@@ -501,17 +511,12 @@ function rgg_native_lightbox_supported() {
 }
 
 /**
- * One-time setup for the native lightbox: enqueue core's image view module, seed its config
- * strings, and print core's shared overlay markup in the footer. Reuses core's own overlay
- * printer so the dialog stays in lockstep with whatever WP ships.
+ * Set up the native lightbox: enqueue core's image view module, seed its config strings, and
+ * print core's shared overlay markup in the footer. Reuses core's own overlay printer so the
+ * dialog stays in lockstep with whatever WP ships. Runs for every gallery, because core drops
+ * what a hidden block enqueued; WP ignores the repeats.
  */
 function rgg_native_lightbox_boot() {
-    static $booted = false;
-    if ($booted) {
-        return;
-    }
-    $booted = true;
-
     wp_enqueue_script_module('@wordpress/block-library/image/view');
 
     // The overlay is styled entirely by core's image-block stylesheet (.wp-lightbox-overlay … —

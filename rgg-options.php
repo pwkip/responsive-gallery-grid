@@ -432,11 +432,12 @@ function rgg_setup_input_fields() {
 	$rgg_input_fields['lightbox'] = array(
 		'input_type' => 'select',
 		'label' => 'Lightbox',
-		'description' => 'Choose your lightbox configuration',
+		'description' => 'Choose which lightbox opens the images. Choose "None" to use another lightbox plugin.',
 		'options' => array(
 			'simplelightbox' => 'SimpleLightbox',
             'native' => 'WP default lightbox',
             'image-above' => 'Active image above gallery',
+            'disabled' => 'None',
         ),
 		'default' => RGG_DEFAULT_LIGHTBOX
 	);
