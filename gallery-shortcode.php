@@ -419,7 +419,8 @@ function rgg_render_gallery($attr, $instance, $caption_overrides = array(), $con
             }
 
             // Per-image duotone (Gutenberg): mark the tile and point --rgg-duotone at the
-            // block's SVG filter; style.css applies it to the image only. One slug per occurrence.
+            // block's SVG filter; style.css applies it to the image only. One slug per occurrence;
+            // 'unset' keeps a duotone set on the whole gallery off this image.
             $duotone_class = '';
             $duotone_style = '';
             if (isset($duotones[$mid])) {
@@ -427,7 +428,10 @@ function rgg_render_gallery($attr, $instance, $caption_overrides = array(), $con
                 $duotone_idx[$mid] = $i + 1;
                 if (isset($duotones[$mid][$i]) && $duotones[$mid][$i] !== '') {
                     $duotone_class = ' rgg-duotone';
-                    $duotone_style = ' style="--rgg-duotone: url(\'#wp-duotone-' . esc_attr($duotones[$mid][$i]) . '\');"';
+                    $duotone_filter = $duotones[$mid][$i] === 'unset'
+                        ? 'none'
+                        : 'url(\'#wp-duotone-' . $duotones[$mid][$i] . '\')';
+                    $duotone_style = ' style="--rgg-duotone: ' . esc_attr($duotone_filter) . ';"';
                 }
             }
 

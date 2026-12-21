@@ -81,15 +81,27 @@
 	/*
 	 * In RGG mode, hide the native gallery settings panels (scoped via :has(> .rgg-panel) to
 	 * those alongside ours) so the RGG panels read as the main settings. Purely visual; toggled
-	 * by body.rgg-grid-mode (GridModeClass below).
+	 * by body.rgg-grid-mode (GridModeClass below). Core's "Source" panel (WP 7.1+) stays, since a
+	 * grid can show the attached images too; it has no class of its own, but is the panel right
+	 * before the native settings.
+	 *
+	 * Also hidden, because they do nothing for a grid (WP 7.2+): the Gallery / Gallery Grid switcher,
+	 * in the sidebar and in the toolbar's block menu, the Layout panel of a Gallery Grid, and the
+	 * native settings per viewport (Responsive styles), which core puts in a wrapper after the badge
+	 * of the viewport. The other style panels stay: a background or duotone does apply to the grid.
 	 */
 	( function injectEditorStyle() {
 		if ( document.getElementById( 'rgg-editor-style' ) ) {
 			return;
 		}
 		var css =
-			'body.rgg-grid-mode .block-editor-block-inspector :has(> .rgg-panel) > .components-panel__body:not(.rgg-panel),' +
-			'body.rgg-grid-mode .block-editor-block-inspector :has(> .rgg-panel) > .components-tools-panel:not(.rgg-panel)' +
+			'body.rgg-grid-mode .block-editor-block-inspector :has(> .rgg-panel) > .components-panel__body:not(.rgg-panel):not(:has(+ .components-tools-panel)),' +
+			'body.rgg-grid-mode .block-editor-block-inspector :has(> .rgg-panel) > .components-tools-panel:not(.rgg-panel),' +
+			'body.rgg-grid-mode .block-editor-block-inspector .block-editor-block-variation-transforms,' +
+			'body.rgg-grid-mode .block-editor-block-inspector .layout-block-support-panel,' +
+			'body.rgg-grid-mode .editor-block-list-item-gallery-flex,' +
+			'body.rgg-grid-mode .editor-block-list-item-gallery-grid,' +
+			'body.rgg-grid-mode .block-editor-block-inspector__state-badges ~ div > .components-tools-panel' +
 			'{ display: none !important; }' +
 			// The display selector is a plain <select> (see renderTypeControl). appearance:none drops
 			// the browser arrow; the single chevron is our own CSS background image (WP's chevron
@@ -285,6 +297,44 @@
 	}
 
 	/*
+	 * 2c. "Order by" for a dynamic gallery (WP 7.1+), whose images can't be arranged by hand. Same
+	 *     values as core's control, which is in the native settings panel: the order is part of the
+	 *     source, and "Random" is the randomOrder attribute.
+	 */
+	function renderSourceOrder( props ) {
+		var source = props.attributes.dynamicContent;
+		var args = source.args || {};
+
+		return el( SelectControl, {
+			key: 'native-sourceOrder',
+			label: 'Order by',
+			value: props.attributes.randomOrder
+				? 'random'
+				: ( args.orderBy || 'date' ) + '/' + ( args.order || 'desc' ),
+			options: [
+				{ value: 'date/desc', label: 'Newest to oldest' },
+				{ value: 'date/asc', label: 'Oldest to newest' },
+				{ value: 'title/asc', label: 'A \u2192 Z' },
+				{ value: 'title/desc', label: 'Z \u2192 A' },
+				{ value: 'random', label: 'Random' }
+			],
+			onChange: function ( next ) {
+				if ( next === 'random' ) {
+					props.setAttributes( { randomOrder: true } );
+					return;
+				}
+				var parts = next.split( '/' );
+				props.setAttributes( {
+					randomOrder: false,
+					dynamicContent: Object.assign( {}, source, {
+						args: Object.assign( {}, args, { orderBy: parts[ 0 ], order: parts[ 1 ] } )
+					} )
+				} );
+			}
+		} );
+	}
+
+	/*
 	 * 3a. The gallery display selector (Default / Native / RGG), reused below. Its value is the
 	 *     raw rgg_type attribute: '' = inherit the global 'type' (the first option's label shows
 	 *     what that currently resolves to), 'native'/'rgg' set the mode explicitly.
@@ -447,7 +497,11 @@
 				// Native-backed controls (image size, link, randomize order). Only in RGG mode:
 				// in native mode the block's own panel shows them, and here that panel is hidden.
 				Object.keys( nativeFields ).forEach( function ( name ) {
-					groups.gallery.push( renderNativeField( props, name ) );
+					groups.gallery.push(
+						name === 'randomOrder' && props.attributes.dynamicContent
+							? renderSourceOrder( props )
+							: renderNativeField( props, name )
+					);
 				} );
 
 				slugs.forEach( function ( slug ) {
@@ -524,11 +578,19 @@
 		return ( field && field.global ) ? field.global : 'last_row_same_height';
 	}
 
+	// The { sizeSlug, aspectRatio } of the RGG-mode gallery around an image, null outside of one. A
+	// context, because core previews the images of a dynamic gallery (WP 7.1+) in a block store of
+	// their own, where they have no parent block to look up.
+	var GridContext = wp.element.createContext( null );
+
 	var withGridPreview = createHigherOrderComponent( function ( BlockListBlock ) {
 		return function ( props ) {
 			var useEffect = wp.element.useEffect;
 			var attrs = props.attributes || ( props.block && props.block.attributes ) || {};
 			var isGrid = props.name === TARGET && ! isNativeGallery( attrs );
+			var gridContext = wp.element.useMemo( function () {
+				return isGrid ? { sizeSlug: attrs.sizeSlug, aspectRatio: attrs.aspectRatio } : null;
+			}, [ isGrid, attrs.sizeSlug, attrs.aspectRatio ] );
 
 				// The behavior is applied below as a class, which §6's observer ignores (it watches
 				// 'style' only), so poke the controller directly on a change to re-tag the last row.
@@ -540,8 +602,14 @@
 				}
 			}, [ isGrid, behavior ] );
 
-			if ( ! isGrid ) {
+			if ( props.name !== TARGET ) {
 				return el( BlockListBlock, props );
+			}
+
+			// Same element structure as for a grid below, so that switching between Native and RGG
+			// updates the gallery instead of rebuilding it.
+			if ( ! isGrid ) {
+				return el( GridContext.Provider, { value: null }, el( BlockListBlock, props ) );
 			}
 
 			var rowH = galleryNumber( attrs.rgg_maxrowheight, 'maxrowheight', 220 );
@@ -558,10 +626,14 @@
 				'--rgg-gap': gap + 'px'
 			} );
 
-			return el( BlockListBlock, Object.assign( {}, props, {
-				className: className,
-				wrapperProps: wrapperProps
-			} ) );
+			return el(
+				GridContext.Provider,
+				{ value: gridContext },
+				el( BlockListBlock, Object.assign( {}, props, {
+					className: className,
+					wrapperProps: wrapperProps
+				} ) )
+			);
 		};
 	}, 'withRggGridPreview' );
 
@@ -576,28 +648,21 @@
 
 	var withImageAspectRatio = createHigherOrderComponent( function ( BlockListBlock ) {
 		return function ( props ) {
+			var grid = wp.element.useContext( GridContext );
+
 			// useSelect must run on every render (rules of hooks); the work is gated inside.
 			var ratio = wp.data.useSelect( function ( select ) {
-				if ( props.name !== IMAGE ) {
+				// Only annotate images inside an RGG-mode core/gallery.
+				if ( props.name !== IMAGE || ! grid ) {
 					return null;
 				}
 				var attrs = props.attributes || {};
 				if ( ! attrs.id ) {
 					return null;
 				}
-				// Only annotate images inside an RGG-mode core/gallery.
-				var editor = select( 'core/block-editor' );
-				var rootId = editor.getBlockRootClientId( props.clientId );
-				if ( ! rootId ) {
-					return null;
-				}
-				var parent = editor.getBlock( rootId );
-				if ( ! parent || parent.name !== TARGET || isNativeGallery( parent.attributes ) ) {
-					return null;
-				}
 				// A fixed gallery aspect ratio crops every tile to one shape, so report that ratio
 				// for all images instead of their own (matches the front-end .rgg-crop renderer).
-				var fixed = parseAspectRatio( parent.attributes.aspectRatio );
+				var fixed = parseAspectRatio( grid.aspectRatio );
 				if ( fixed ) {
 					return fixed;
 				}
@@ -611,7 +676,7 @@
 				// square by default) have a different aspect ratio than the original. Fall back to
 				// the full size when the chosen size has no entry ('full', or an image smaller than
 				// the size threshold), matching what the front end (wp_get_attachment_image) loads.
-				var sizeSlug = parent.attributes.sizeSlug || 'large';
+				var sizeSlug = grid.sizeSlug || 'large';
 				var sized = details.sizes && details.sizes[ sizeSlug ];
 				if ( sized && sized.width && sized.height ) {
 					return sized.width / sized.height;
@@ -620,7 +685,7 @@
 					return details.width / details.height;
 				}
 				return null;
-			}, [ props.name, props.clientId, ( props.attributes || {} ).id ] );
+			}, [ props.name, grid, ( props.attributes || {} ).id ] );
 
 			if ( ! ratio ) {
 				return el( BlockListBlock, props );
@@ -672,9 +737,12 @@
 			return grid.querySelector( '.wp-block-gallery' ) || grid;
 		}
 
+		// The images of a dynamic gallery (WP 7.1+) sit in a preview wrapper (display: contents)
+		// instead of directly in the gallery.
 		function childImages( container ) {
 			var out = [];
-			var children = container.children;
+			var preview = container.querySelector( '.block-editor-block-preview__live-content' );
+			var children = ( preview || container ).children;
 			for ( var i = 0; i < children.length; i++ ) {
 				if ( children[ i ].classList && children[ i ].classList.contains( 'wp-block-image' ) ) {
 					out.push( children[ i ] );
@@ -812,8 +880,8 @@
 			writeLayoutRules( doc, rules );
 		}
 
-		// The managed <style> lives in the canvas <head>, outside the observed body, so rewriting
-		// it never re-triggers the observers. Guarded so a stable layout is a no-op.
+		// The managed <style> lives in the canvas <head>. Rewriting it triggers the observer once
+		// more; guarded so that a stable layout is a no-op, which ends it there.
 		function writeLayoutRules( doc, rules ) {
 			var styleEl = doc.getElementById( 'rgg-editor-layout' );
 			if ( ! styleEl ) {
@@ -840,11 +908,12 @@
 		scheduleLastRow = schedule;
 
 		// Watch the canvas for size and block changes, listening only for 'style' attribute
-		// changes (e.g. --rgg-ar resolving); our own writes aren't 'style' attrs, so no loop.
+		// changes (e.g. --rgg-ar resolving); our own writes aren't 'style' attrs, so no loop. On the
+		// root element, because core replaces the canvas <body> while it loads.
 		function observe( doc ) {
 			if ( window.MutationObserver ) {
 				var mo = new window.MutationObserver( schedule );
-				mo.observe( doc.body || doc.documentElement, {
+				mo.observe( doc.documentElement, {
 					childList: true,
 					subtree: true,
 					attributes: true,
@@ -852,9 +921,9 @@
 				} );
 				contentObservers.push( mo );
 			}
-			if ( window.ResizeObserver && doc.body ) {
+			if ( window.ResizeObserver ) {
 				var ro = new window.ResizeObserver( schedule );
-				ro.observe( doc.body );
+				ro.observe( doc.documentElement );
 				contentObservers.push( ro );
 			}
 			// Image loads can change the canvas size, so re-measure. 'load' doesn't bubble, hence
@@ -884,6 +953,11 @@
 
 		function bind() {
 			var doc = canvasDoc();
+			// While the canvas loads, its document has no root element to observe yet.
+			if ( ! doc.documentElement ) {
+				window.requestAnimationFrame( bind );
+				return;
+			}
 			if ( doc !== boundDoc ) {
 				boundDoc = doc;
 				disconnectContent();

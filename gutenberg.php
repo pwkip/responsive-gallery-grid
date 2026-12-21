@@ -19,7 +19,7 @@ function rgg_render_gallery_block($block_content, $block) {
     }
 
     // No ids => nothing to turn into a grid, so leave the native markup untouched.
-    $ids = rgg_get_gallery_block_ids($block);
+    $ids = rgg_get_gallery_block_ids($block, $block_content);
     if (empty($ids)) {
         return $block_content;
     }
@@ -122,12 +122,14 @@ function rgg_render_gallery_block($block_content, $block) {
 
 /**
  * Extract attachment ids from a core/gallery block, in display order. Handles the v2
- * format (nested core/image blocks) and legacy v1 (ids on the gallery block).
+ * format (nested core/image blocks), legacy v1 (ids on the gallery block) and dynamic
+ * galleries (WP 7.1+, images looked up by core at render time).
  *
- * @param array $block Parsed block array from the render_block filter.
+ * @param array  $block         Parsed block array from the render_block filter.
+ * @param string $block_content Rendered gallery markup.
  * @return int[] Ordered list of attachment ids.
  */
-function rgg_get_gallery_block_ids($block) {
+function rgg_get_gallery_block_ids($block, $block_content) {
 
     $ids = array();
 
@@ -144,6 +146,14 @@ function rgg_get_gallery_block_ids($block) {
     if (empty($ids) && !empty($block['attrs']['ids']) && is_array($block['attrs']['ids'])) {
         foreach ($block['attrs']['ids'] as $id) {
             $ids[] = (int) $id;
+        }
+    }
+
+    // Dynamic: the block only saves where its images come from (e.g. attached to the post), so
+    // take the ones core rendered, whatever the source is.
+    if (empty($ids) && !empty($block['attrs']['dynamicContent'])) {
+        if (preg_match_all('/<img\b[^>]*\bclass="[^"]*\bwp-image-(\d+)/i', (string) $block_content, $matches)) {
+            $ids = array_map('intval', $matches[1]);
         }
     }
 
@@ -224,10 +234,11 @@ function rgg_get_gallery_block_links($block) {
  * id. Duotone is applied at render time (a wp-duotone-<slug> class on each <figure>) and
  * its SVG filter stays on the page, so we read the slugs back out of the rendered markup
  * and re-apply them to the grid tiles. One entry per occurrence in document order, so
- * repeated images keep their filters apart ('' = no duotone).
+ * repeated images keep their filters apart.
  *
  * @param string $block_content Rendered gallery markup (inner image figures included).
- * @return array Map of attachment id => list of per-occurrence duotone slugs ('' = none).
+ * @return array Map of attachment id => list of per-occurrence duotone slugs ('' = none of its
+ *               own, 'unset' = explicitly without the gallery's duotone).
  */
 function rgg_get_gallery_block_duotones($block_content) {
 
@@ -242,15 +253,34 @@ function rgg_get_gallery_block_duotones($block_content) {
     if (preg_match_all('/<figure\b[^>]*\bclass="([^"]*\bwp-block-image\b[^"]*)"[^>]*>(?:(?!wp-image-)[\s\S])*?wp-image-(\d+)/i', $block_content, $matches, PREG_SET_ORDER)) {
         foreach ($matches as $m) {
             $slug = '';
-            // "unset" clears an inherited duotone and has no filter, so leave it blank.
-            if (preg_match('/\bwp-duotone-([\w-]+)/', $m[1], $dm) && strpos($dm[1], 'unset') !== 0) {
-                $slug = $dm[1];
+            if (preg_match('/\bwp-duotone-([\w-]+)/', $m[1], $dm)) {
+                // "unset" clears an inherited duotone; core numbers it (unset-1) and there is no
+                // filter to point at.
+                $slug = strpos($dm[1], 'unset') === 0 ? 'unset' : $dm[1];
             }
             $duotones[(int) $m[2]][] = $slug;
         }
     }
 
     return $duotones;
+}
+
+/**
+ * Let a duotone that is set on the gallery itself (WP 7.2+) apply to the grid tiles too. Core puts
+ * the wp-duotone-<slug> class on our container, but its CSS only targets the images inside
+ * .wp-block-gallery. A duotone on a single image wins, see .rgg-duotone in style.css.
+ */
+add_filter('register_block_type_args', 'rgg_extend_gallery_duotone_selector', 10, 2);
+
+function rgg_extend_gallery_duotone_selector($args, $name) {
+
+    if ($name === 'core/gallery'
+        && isset($args['selectors']['filter']['duotone'])
+        && is_string($args['selectors']['filter']['duotone'])) {
+        $args['selectors']['filter']['duotone'] .= ', .rgg-container :where(.rgg-tile-img)';
+    }
+
+    return $args;
 }
 
 /**

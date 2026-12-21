@@ -5,7 +5,7 @@ Tags: gallery, justified gallery, block
 Requires at least: 3.0
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 2.4.3
+Stable tag: 2.4.4
 License: GPLv2 or later
 
 
@@ -72,6 +72,12 @@ Sure. Please start a support thread for any of your requests.
 4. You can pimp each individual gallery to your needs by updating the gallery shortcode parameters. (Check out the documentation)
 
 == Changelog ==
+
+= 2.4.4 (2026-12-21) =
+* Add support for galleries that show the images attached to the post ("Use attached images", since WP 7.1), including their order.
+* Fix a duotone filter on the whole gallery (new in WP 7.2) not showing on the website.
+* Fix the preview in the block editor not always updating, for example after switching to Native Gallery and back.
+* Hide the new WP 7.2 gallery settings that have no effect on a responsive grid: Gallery Grid, and the columns, aspect ratio and cropping per screen size.
 
 = 2.4.3 (2026-12-19) =
 * Add "None" to the Lightbox setting, so you can use another lightbox plugin.
