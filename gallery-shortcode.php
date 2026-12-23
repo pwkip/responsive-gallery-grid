@@ -22,7 +22,7 @@ function rgg_gallery_shortcode($output, $attr, $instance = false) {
  * @param array $attr              Gallery attributes (same keys the shortcode accepts).
  * @param int   $instance          Unique gallery instance id used to key $rgg_settings.
  * @param array $caption_overrides Map of attachment id => per-occurrence caption HTML.
- * @param array $container_atts    Extra class/style for the rgg-container (block background).
+ * @param array $container_atts    Extra class/style/id for the rgg-container (from the gallery block).
  * @param array $duotones          Map of attachment id => per-occurrence duotone slugs.
  * @param array $link_overrides    Map of attachment id => per-occurrence link (destination/href).
  * @return string Gallery HTML, or '' to fall back to native output.
@@ -250,13 +250,14 @@ function rgg_render_gallery($attr, $instance, $caption_overrides = array(), $con
 
     ob_start();
 
-    // Carry over the block wrapper's background color/gradient (Gutenberg only; the
-    // shortcode passes nothing), which would otherwise be lost when we replace the markup.
+    // Carry over what the block has on its wrapper, such as background color, alignment and anchor
+    // (Gutenberg only; the shortcode passes nothing), as this container replaces it.
     $container_class = 'rgg-container';
     if (!empty($container_atts['class'])) {
         $container_class .= ' ' . $container_atts['class'];
     }
     $container_style = !empty($container_atts['style']) ? ' style="' . esc_attr($container_atts['style']) . '"' : '';
+    $container_id = !empty($container_atts['id']) ? ' id="' . esc_attr($container_atts['id']) . '"' : '';
 
     // Group the tiles for native-lightbox prev/next: core's overlay walks every image sharing
     // this galleryId (also stamped on each tile's state below), the same wiring core/gallery does.
@@ -266,7 +267,7 @@ function rgg_render_gallery($attr, $instance, $caption_overrides = array(), $con
         $gallery_lb_attr = ' data-wp-interactive="core/gallery" data-wp-context=\'' . $gctx . '\'';
     }
 
-    echo '<div class="' . esc_attr($container_class) . '" data-rgg-id="' . $instance . '"' . $container_style . $gallery_lb_attr . '>';
+    echo '<div' . $container_id . ' class="' . esc_attr($container_class) . '" data-rgg-id="' . $instance . '"' . $container_style . $gallery_lb_attr . '>';
 
     if ($lightbox == 'image-above') {
 ?>

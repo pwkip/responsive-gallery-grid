@@ -107,6 +107,17 @@ function rgg_render_gallery_block($block_content, $block) {
         $container_atts['class'] = trim($container_atts['class'] . ' ' . $attrs['className']);
     }
 
+    // Same for the alignment (left, center, right, wide, full), which the theme positions by class.
+    if (!empty($attrs['align'])) {
+        $container_atts['class'] = trim($container_atts['class'] . ' align' . $attrs['align']);
+    }
+
+    // The "HTML anchor", read from the wrapper: galleries saved before WP 7.0 have it there only,
+    // not among the block's attributes.
+    if (preg_match('/^\s*<\w+\b[^>]*\sid="([^"]*)"/', $block_content, $matches)) {
+        $container_atts['id'] = $matches[1];
+    }
+
     // Per-image duotone filters, recovered from the already-rendered block content.
     $duotones = rgg_get_gallery_block_duotones($block_content);
 

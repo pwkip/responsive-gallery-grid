@@ -5,7 +5,7 @@ Tags: gallery, justified gallery, block
 Requires at least: 3.0
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 2.4.4
+Stable tag: 2.4.5
 License: GPLv2 or later
 
 
@@ -72,6 +72,11 @@ Sure. Please start a support thread for any of your requests.
 4. You can pimp each individual gallery to your needs by updating the gallery shortcode parameters. (Check out the documentation)
 
 == Changelog ==
+
+= 2.4.5 (2026-12-23) =
+* Fix block galleries ignoring their alignment. A gallery aligned left or right now floats next to the text (at most 420px wide, like the native gallery) instead of taking the full width, and wide and full width galleries get their extra width.
+* Fix links to the HTML anchor of a block gallery.
+* Fix the block editor centering the last row of a centered gallery; the "Last row behavior" setting now decides, as on the website.
 
 = 2.4.4 (2026-12-21) =
 * Add support for galleries that show the images attached to the post ("Use attached images", since WP 7.1), including their order.

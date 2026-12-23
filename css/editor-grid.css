@@ -12,6 +12,8 @@
 	flex-wrap: wrap !important;
 	gap: var( --rgg-gap, 8px ) !important;
 	align-items: flex-start;
+	/* editor.js offsets the last row from the left; core centers the rows of a centered gallery. */
+	justify-content: flex-start !important;
 }
 
 /* Each image is a flexible tile. The flex-grow/flex-basis is a fallback until editor.js

@@ -10,6 +10,14 @@
    core's flex layout class, also on current WP versions. It would collapse the grid. */
 .rgg-container.is-layout-flex { display: block; }
 
+/* A floated grid has no width of its own, as its tiles are absolutely positioned. Same size as core
+   gives a gallery that is aligned left or right. */
+.rgg-container.alignleft,
+.rgg-container.alignright {
+    width: 100%;
+    max-width: 420px;
+}
+
 .rgg-imagegrid > .rgg-img {
     display:block;
     position: absolute;
